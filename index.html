@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>できPay決済システム</title>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap" rel="stylesheet">
+  <!-- カメラ即時認識ライブラリ (html5-qrcode) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    /* --- 基本設定 --- */
+    body {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px 15px;
+      background-color: #f4f7f6;
+      color: #333333;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+      overflow-x: hidden;
+    }
+
+    /* --- 画面右上の「漢字 / かな」切り替えボタン --- */
+    .btn-lang-toggle {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 1000;
+      width: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background-color: #ffffff;
+      color: #546e7a;
+      border: 1.5px solid #cfd8dc;
+      border-radius: 50px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      box-shadow: 0 2px 0 #cfd8dc, 0 3px 8px rgba(0, 0, 0, 0.05);
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: all 0.08s ease;
+    }
+    .btn-lang-toggle:active, .btn-lang-toggle.pressed {
+      transform: translateY(1.5px) !important;
+      box-shadow: 0 1px 0 #cfd8dc !important;
+    }
+    .lang-opt {
+      padding: 1px 6px;
+      border-radius: 20px;
+      transition: background-color 0.15s, color 0.15s;
+    }
+    .lang-opt.active {
+      background-color: #00838f;
+      color: #ffffff;
+    }
+
+    @media (max-width: 920px) {
+      body { padding-top: 50px; }
+      .btn-lang-toggle { top: 10px; right: 12px; }
+    }
+
+    /* --- メインカード容器 --- */
+    .register-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 680px;
+      padding: 25px 45px 35px 45px;
+      border-radius: 32px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.09);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* --- タイトル・金額エリア --- */
+    .store-header {
+      margin-bottom: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .grade-badge {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      padding: 5px 18px;
+      border-radius: 50px;
+      margin-bottom: 10px;
+      background-color: #e0f2f1;
+      color: #00695c;
+      border: 1.5px solid #80cbc4;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .store-name {
+      font-size: 48px;
+      font-weight: bold;
+      color: #1a252f;
+      margin: 0 0 -5px 0;
+      line-height: 1.2;
+      user-select: none;
+    }
+    .store-amount {
+      margin-top: 10px;
+      line-height: 1;
+    }
+    .amount-num {
+      font-size: 64px;
+      font-weight: bold;
+      color: #00796b;
+    }
+    .amount-unit {
+      font-size: 28px;
+      color: #546e7a;
+      margin-left: 8px;
+      font-weight: bold;
+    }
+
+    /* --- フォームレイアウト --- */
+    .action-container {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* --- 1. QRコード読み取りボタン --- */
+    .btn-camera {
+      background: linear-gradient(135deg, #00838f, #006064);
+      color: #ffffff;
+      width: 100%;
+      height: 90px;
+      font-size: 30px;
+      font-weight: bold;
+      border-radius: 20px;
+      border: 2px solid #4dd0e1;
+      box-shadow: 0 6px 0 #00363a, 0 10px 20px rgba(0, 131, 143, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-sizing: border-box;
+      transition: all 0.1s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      margin-bottom: 20px;
+    }
+    .btn-camera:active, .btn-camera.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #00363a;
+      filter: brightness(1.1);
+    }
+
+    /* --- ID入力欄 --- */
+    input {
+      font-family: inherit;
+      font-size: 42px;
+      padding: 18px;
+      width: 100%;
+      box-sizing: border-box;
+      border: 3px solid #0288d1;
+      border-radius: 20px;
+      outline: none;
+      background-color: #ffffff;
+      text-align: center;
+      font-weight: bold;
+      color: #212121;
+    }
+    input::placeholder {
+      color: #9e9e9e;
+      font-size: 36px;
+      font-weight: normal;
+    }
+
+    #cameraStatus {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 10px;
+      margin-bottom: 14px;
+    }
+    #cameraStatus:empty {
+      margin: 4px 0 4px 0;
+    }
+
+    /* --- 操作ボタン共通設定 --- */
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: inherit;
+      font-weight: bold;
+      width: 100%;
+      cursor: pointer;
+      border: none;
+      border-radius: 20px;
+      transition: all 0.05s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+    }
+    button:active, button.pressed {
+      transform: translateY(4px) !important;
+      filter: brightness(1.1) !important;
+    }
+    button:disabled, button.btn-disabled {
+      opacity: 0.6 !important;
+      cursor: not-allowed !important;
+      transform: none !important;
+      box-shadow: none !important;
+    }
+
+    /* --- 2. 決済するボタン --- */
+    #sendBtn {
+      background-color: #2e7d32;
+      color: #ffffff;
+      box-shadow: 0 6px 0 #1b5e20;
+      height: 90px;
+      font-size: 36px;
+      margin-bottom: 20px;
+    }
+    #sendBtn:active, #sendBtn.pressed {
+      box-shadow: 0 2px 0 #1b5e20 !important;
+    }
+
+    /* --- 3. 残高を見るボタン --- */
+    #queryBtn {
+      background-color: #546e7a;
+      color: #ffffff;
+      box-shadow: 0 6px 0 #37474f;
+      height: 70px;
+      font-size: 28px;
+    }
+    #queryBtn:active, #queryBtn.pressed {
+      box-shadow: 0 2px 0 #37474f !important;
+    }
+
+    /* --- カメラモーダル --- */
+    #cameraModal {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(6px);
+      z-index: 9500;
+    }
+    .camera-modal-box {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 28px;
+      width: 92%;
+      max-width: 500px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .camera-guide-text {
+      font-size: 24px;
+      font-weight: bold;
+      color: #006064;
+      margin: 0;
+    }
+    #qrReaderBox {
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #000000;
+      min-height: 280px;
+    }
+    .btn-close-camera {
+      background: #e0e0e0;
+      color: #212121;
+      box-shadow: 0 5px 0 #9e9e9e;
+      height: 64px;
+      font-size: 26px;
+    }
+
+    /* --- モーダル & ローディング --- */
+    #loading, #modal {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+      z-index: 9000;
+    }
+    .modal-box {
+      background: #ffffff;
+      padding: 40px;
+      border-radius: 40px;
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 95%;
+      max-width: 800px;
+      box-sizing: border-box;
+      border: 1px solid #e0e0e0;
+      color: #212121;
+    }
+    .modal-split-content {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+    }
+    @media (max-width: 600px) {
+      .modal-box { padding: 25px 20px; border-radius: 24px; }
+      .modal-split-content { flex-direction: column; gap: 15px; }
+      .msg-side-left, .balance-card-right { width: 100%; padding: 15px; box-sizing: border-box; }
+    }
+
+    .loading-box {
+      background: #ffffff;
+      padding: 50px 70px;
+      border-radius: 35px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 380px;
+    }
+    .spinner {
+      width: 70px;
+      height: 70px;
+      border: 8px solid #e0e0e0;
+      border-top: 8px solid #00838f;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 20px;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    .progress-container {
+      width: 350px;
+      height: 14px;
+      background-color: #e0e0e0;
+      border-radius: 20px;
+      overflow: hidden;
+      display: none;
+      margin-top: 20px;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #00838f, #4dd0e1);
+      animation: fillGauge 3s forwards;
+    }
+    @keyframes fillGauge { 0% { width: 0%; } 100% { width: 95%; } }
+
+    .msg-side-left { flex: 1; text-align: left; padding-left: 20px; }
+    .msg-label { font-size: 20px; color: #616161; margin-bottom: 4px; font-weight: bold; }
+    .msg-value { font-size: 32px; font-weight: bold; margin-bottom: 20px; color: #212121; word-break: break-all; }
+    .highlight-red { color: #c62828; font-size: 40px; }
+    .balance-card-right { flex: 1; background: #e8f5e9; padding: 35px 20px; border-radius: 25px; text-align: center; }
+    .balance-label { font-size: 22px; color: #2e7d32; font-weight: bold; margin-bottom: 8px; display: block; }
+    .balance-after { font-size: 64px; color: #1b5e20; font-weight: bold; display: block; line-height: 1; }
+    .modal-unit { font-size: 18px; font-weight: bold; margin-left: 4px; color: #546e7a; }
+
+    .modal-buttons { display: flex; gap: 20px; justify-content: center; width: 100%; padding-top: 25px; border-top: 1px solid #e0e0e0; }
+    .ok { background: #2e7d32 !important; color: #ffffff; box-shadow: 0 6px 0 #1b5e20 !important; height: 80px; flex: 2; font-size: 32px; }
+    .cancel { background: #e0e0e0 !important; color: #212121 !important; box-shadow: 0 6px 0 #9e9e9e !important; height: 80px; flex: 1; font-size: 32px; }
+
+    /* 紙吹雪コンテナ */
+    .confetti-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+    }
+    .confetti {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 2px;
+      opacity: 0;
+    }
+    @keyframes crackerBurst {
+      0% { transform: translate(0, 0) rotate(0deg) scale(0); opacity: 1; }
+      20% { opacity: 1; }
+      100% { transform: translate(calc(var(--tx) * 1.5), -100vh) rotate(720deg) scale(1); opacity: 0; }
+    }
+
+    .icon-large { font-size: 90px; margin-bottom: 15px; }
+    .input-error { border-color: #c62828 !important; background-color: #ffebee !important; animation: shake 0.4s; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+  </style>
+</head>
+<body>
+
+<!-- 右上の横側：漢字 / かな 切り替えボタン -->
+<button type="button" id="langToggleBtn" class="btn-lang-toggle" onclick="toggleLanguageMode()">
+  <span id="optKanji" class="lang-opt">漢字</span>
+  <span>/</span>
+  <span id="optHiragana" class="lang-opt active">かな</span>
+</button>
+
+<div class="register-card">
+
+  <!-- ヘッダーエリア -->
+  <div class="store-header">
+    <div id="storeGrade" class="grade-badge"></div>
+    <h2 id="storeName" class="store-name">よみこみちゅう…</h2>
+    <div id="storeAmount" class="store-amount"></div>
+  </div>
+
+  <!-- アクションエリア -->
+  <div class="action-container">
+    <!-- 1. QR読み取りカメラボタン -->
+    <button type="button" class="btn-camera" onclick="startQrScanner()">
+      <span style="font-size: 36px; margin-right: 12px;">📷</span>
+      <span id="cameraBtnText">IDを よみとる</span>
+    </button>
+
+    <!-- 数字専用入力欄 -->
+    <input type="tel" inputmode="numeric" pattern="[0-9]*" id="userId" placeholder="できPay ID" oninput="formatUserId(this)" autocomplete="off">
+
+    <div id="cameraStatus"></div>
+
+    <!-- 2. 決済ボタン -->
+    <button id="sendBtn" onclick="check()">
+      <span style="font-size: 38px; margin-right: 10px;">✅</span>
+      <span id="sendBtnText">けっさい する</span>
+    </button>
+
+    <!-- 3. 残高確認ボタン -->
+    <button id="queryBtn" onclick="checkOnlyBalance()">のこりの マネーを みる</button>
+  </div>
+
+</div>
+
+<!-- カメラ即時読み取りモーダル -->
+<div id="cameraModal">
+  <div class="camera-modal-box">
+    <p id="cameraGuideText" class="camera-guide-text">QRコードを わくに うつしてください</p>
+    <div id="qrReaderBox"></div>
+    <button type="button" id="closeCameraBtn" class="btn-close-camera" onclick="stopQrScanner()">とじる</button>
+  </div>
+</div>
+
+<!-- ローディングモーダル -->
+<div id="loading">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div id="loadingText" style="display: flex; flex-direction: column; gap: 10px;"></div>
+    <div id="progressBarContainer" class="progress-container"><div id="progressBar" class="progress-bar"></div></div>
+  </div>
+</div>
+
+<!-- 結果モーダル -->
+<div id="modal">
+  <div id="confettiContainer" class="confetti-container"></div>
+  <div id="modalContentTarget" class="modal-box"></div>
+</div>
+
+<script>
+// ★ステップ1でコピーしたGASのウェブアプリURLをここに貼り付けてください
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbydMbKD3IdE1SoNXsSxw3r1IGnN1ZzRgN4sscJY2cAb_kajy_Lh6a8v4i5QgQ1mz_m8/exec";
+
+// URL末尾の ?store=店舗ID を取得
+const urlParams = new URLSearchParams(window.location.search);
+const STORE_ID = (urlParams.get("store") || "").trim();
+
+let isProcessing = false;
+let isKanjiMode = false;
+let html5QrCode = null;
+let isScanning = false;
+
+let storeNameYomi = "";
+let storeNameKanji = "";
+let storeLoaded = false;
+let storeErrorType = "";
+let storeErrorDetail = "";
+
+const TEXT_DICT = {
+  hiragana: {
+    loadingStore: "よみこみちゅう…",
+    cameraBtn: "IDを よみとる",
+    cameraGuide: "QRコードを わくに うつしてください",
+    sendBtn: "けっさい する",
+    queryBtn: "のこりの マネーを みる",
+    storeError: "てんぽエラー",
+    networkErrorTitle: "つうしんエラー",
+    checkingTitle: "かくにんちゅう…",
+    checkingSub: "しばらく まってください",
+    processingTitle: "けっさい しています…",
+    processingSub: "そのまま まってください",
+    payAmountLabel: "はらう マネー",
+    afterBalanceLabel: "のこりの マネー",
+    currentBalanceLabel: "いまの マネー",
+    btnBack: "もどる",
+    btnPayCommit: "これで はらう",
+    btnClose: "とじる",
+    payComplete: "けっさい かんりょう！",
+    camSuccess: "よみとり せいこう！",
+    camPermissionError: "カメラが つかえません<br><span style='font-size:22px;'>せっていで カメラを きょか してください</span>",
+    notFoundId: "とうろく なし",
+    insufficientFunds: "マネーが たりません",
+    networkErrorRetry: "つうしんエラー<br><span style='font-size:24px;'>もういちど やりなおしてください</span>",
+    networkErrorPressAgain: "つうしんエラー<br><span style='font-size:24px;'>もういちど ボタンをおしてください</span>"
+  },
+  kanji: {
+    loadingStore: "読み込み中…",
+    cameraBtn: "IDを読み取る",
+    cameraGuide: "QRコードを枠に映してください",
+    sendBtn: "決済する",
+    queryBtn: "残りのマネーを見る",
+    storeError: "店舗エラー",
+    networkErrorTitle: "通信エラー",
+    checkingTitle: "確認中…",
+    checkingSub: "しばらく待ってください",
+    processingTitle: "決済しています…",
+    processingSub: "そのまま待ってください",
+    payAmountLabel: "払うマネー",
+    afterBalanceLabel: "残りのマネー",
+    currentBalanceLabel: "今のマネー",
+    btnBack: "戻る",
+    btnPayCommit: "これで払う",
+    btnClose: "閉じる",
+    payComplete: "決済完了！",
+    camSuccess: "読み取り成功！",
+    camPermissionError: "カメラが使えません<br><span style='font-size:22px;'>設定でカメラを許可してください</span>",
+    notFoundId: "登録なし",
+    insufficientFunds: "マネーが足りません",
+    networkErrorRetry: "通信エラー<br><span style='font-size:24px;'>もう一度やり直してください</span>",
+    networkErrorPressAgain: "通信エラー<br><span style='font-size:24px;'>もう一度ボタンを押してください</span>"
+  }
+};
+
+function t(key) {
+  return isKanjiMode ? TEXT_DICT.kanji[key] : TEXT_DICT.hiragana[key];
+}
+
+function toggleLanguageMode() {
+  isKanjiMode = !isKanjiMode;
+  applyLanguageUI();
+}
+
+function applyLanguageUI() {
+  document.getElementById("optKanji").classList.toggle("active", isKanjiMode);
+  document.getElementById("optHiragana").classList.toggle("active", !isKanjiMode);
+
+  document.getElementById("cameraBtnText").innerText = t("cameraBtn");
+  document.getElementById("cameraGuideText").innerText = t("cameraGuide");
+  document.getElementById("closeCameraBtn").innerText = t("btnClose");
+  document.getElementById("sendBtnText").innerText = t("sendBtn");
+  document.getElementById("queryBtn").innerText = t("queryBtn");
+
+  const nameEl = document.getElementById("storeName");
+  if (storeLoaded) {
+    nameEl.innerText = isKanjiMode ? (storeNameKanji || storeNameYomi) : (storeNameYomi || storeNameKanji);
+  } else if (storeErrorType === "store") {
+    nameEl.innerText = t("storeError") + (storeErrorDetail ? "\n(" + storeErrorDetail + ")" : "");
+  } else if (storeErrorType === "network") {
+    nameEl.innerText = t("networkErrorTitle") + " (" + storeErrorDetail + ")";
+  } else {
+    nameEl.innerText = t("loadingStore");
+  }
+}
+
+function formatUserId(input) {
+  if (!input.value) return;
+  let val = input.value.replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0));
+  input.value = val.replace(/[^0-9]/g, "");
+}
+
+function getGradeBadgeStyle(gradeText) {
+  if (gradeText.includes("小")) return { bg: "#fff3e0", color: "#e65100", border: "#ffb74d" };
+  if (gradeText.includes("中")) return { bg: "#e8f5e9", color: "#2e7d32", border: "#81c784" };
+  if (gradeText.includes("高")) return { bg: "#e3f2fd", color: "#1565c0", border: "#64b5f6" };
+  return { bg: "#e0f2f1", color: "#00695c", border: "#80cbc4" };
+}
+
+/* --- カメラ即時認識（html5-qrcode） --- */
+function startQrScanner() {
+  if (isProcessing || isScanning) return;
+
+  document.getElementById("cameraGuideText").innerText = t("cameraGuide");
+  document.getElementById("closeCameraBtn").innerText = t("btnClose");
+  document.getElementById("cameraModal").style.display = "flex";
+
+  if (!html5QrCode) {
+    html5QrCode = new Html5Qrcode("qrReaderBox");
+  }
+
+  isScanning = true;
+  html5QrCode.start(
+    { facingMode: "environment" },
+    { fps: 15, qrbox: { width: 240, height: 240 } },
+    (decodedText) => {
+      if (!isScanning) return;
+      stopQrScanner().then(() => {
+        const userInput = document.getElementById("userId");
+        userInput.value = decodedText;
+        formatUserId(userInput);
+
+        const statusDiv = document.getElementById("cameraStatus");
+        statusDiv.style.color = "#1b5e20";
+        statusDiv.innerText = t("camSuccess");
+
+        check();
+      });
+    },
+    () => {}
+  ).catch((err) => {
+    console.error("カメラ起動エラー:", err);
+    isScanning = false;
+    document.getElementById("cameraModal").style.display = "none";
+    renderSimpleModal("❌", t("camPermissionError"));
+  });
+}
+
+function stopQrScanner() {
+  document.getElementById("cameraModal").style.display = "none";
+  if (html5QrCode && isScanning) {
+    isScanning = false;
+    return html5QrCode.stop().catch(() => {});
+  }
+  isScanning = false;
+  return Promise.resolve();
+}
+
+function setButtonsDisabled(disabled) {
+  isProcessing = disabled;
+  const sendBtn = document.getElementById("sendBtn");
+  const queryBtn = document.getElementById("queryBtn");
+  if (sendBtn) { sendBtn.disabled = disabled; sendBtn.classList.toggle("btn-disabled", disabled); }
+  if (queryBtn) { queryBtn.disabled = disabled; queryBtn.classList.toggle("btn-disabled", disabled); }
+}
+
+function showChecking() {
+  document.getElementById("loadingText").innerHTML = `<span style="font-size:38px; font-weight:bold;">${t("checkingTitle")}</span><span style="font-size:20px; color:#616161;">${t("checkingSub")}</span>`;
+  document.getElementById("progressBarContainer").style.display = "none";
+  document.getElementById("loading").style.display = "flex";
+}
+function showProcessing() {
+  document.getElementById("loadingText").innerHTML = `<span style="font-size:38px; font-weight:bold;">${t("processingTitle")}</span><span style="font-size:20px; color:#616161;">${t("processingSub")}</span>`;
+  document.getElementById("progressBarContainer").style.display = "block";
+  document.getElementById("loading").style.display = "flex";
+}
+function hideLoading() { document.getElementById("loading").style.display = "none"; }
+
+function openModal(html) {
+  document.getElementById("modalContentTarget").innerHTML = html;
+  document.getElementById("modal").style.display = "flex";
+}
+function closeModal() {
+  document.getElementById("modal").style.display = "none";
+}
+
+/* --- 初期ロード：GAS APIから店舗情報取得 --- */
+fetch(`${GAS_API_URL}?action=getStore&store=${encodeURIComponent(STORE_ID)}`)
+  .then(res => res.json())
+  .then(store => {
+    if (store && !store.error) {
+      if (store.grade) {
+        const gradeEl = document.getElementById("storeGrade");
+        const style = getGradeBadgeStyle(store.grade);
+        gradeEl.style.backgroundColor = style.bg;
+        gradeEl.style.color = style.color;
+        gradeEl.style.borderColor = style.border;
+        gradeEl.innerText = store.grade;
+        gradeEl.style.display = "inline-flex";
+      }
+      storeNameYomi = store.nameYomi;
+      storeNameKanji = store.name;
+      storeLoaded = true;
+
+      const nameEl = document.getElementById("storeName");
+      nameEl.innerText = isKanjiMode ? (storeNameKanji || storeNameYomi) : (storeNameYomi || storeNameKanji);
+      document.getElementById("storeAmount").innerHTML = `<span class="amount-num">${store.amount}</span><span class="amount-unit">できじマネー</span>`;
+    } else {
+      storeErrorType = "store";
+      storeErrorDetail = store && store.error ? store.error : "";
+      const nameEl = document.getElementById("storeName");
+      nameEl.style.fontSize = "22px";
+      nameEl.innerText = t("storeError") + (storeErrorDetail ? "\n(" + storeErrorDetail + ")" : "");
+    }
+  })
+  .catch(err => {
+    storeErrorType = "network";
+    storeErrorDetail = err.message;
+    const nameEl = document.getElementById("storeName");
+    nameEl.style.fontSize = "22px";
+    nameEl.innerText = t("networkErrorTitle") + " (" + storeErrorDetail + ")";
+  });
+
+function clearAllInputs() {
+  document.getElementById("userId").value = "";
+  document.getElementById("cameraStatus").innerText = "";
+}
+
+/* --- 1. 決済前チェック --- */
+function check() {
+  if (isProcessing) return;
+
+  const idInput = document.getElementById("userId");
+  formatUserId(idInput);
+  const id = idInput.value.trim();
+
+  if (!id) {
+    idInput.classList.add("input-error");
+    setTimeout(() => idInput.classList.remove("input-error"), 400);
+    return;
+  }
+
+  setButtonsDisabled(true);
+  showChecking();
+
+  fetch(`${GAS_API_URL}?action=getBalance&id=${encodeURIComponent(id)}&store=${encodeURIComponent(STORE_ID)}`)
+    .then(res => res.json())
+    .then(info => {
+      hideLoading();
+      setButtonsDisabled(false);
+
+      if (!info || !info.found) {
+        clearAllInputs();
+        renderSimpleModal("❓", t("notFoundId"));
+        return;
+      }
+
+      if (info.after < 0) {
+        renderSimpleModal("⚠️", t("insufficientFunds"));
+        return;
+      }
+
+      openModal(`
+        <div class="modal-split-content">
+          <div class="msg-side-left">
+            <div class="msg-label">ID</div><div class="msg-value">${id}</div>
+            <div class="msg-label">${t("payAmountLabel")}</div><div class="msg-value highlight-red">－${info.amount}<span class="modal-unit">できじマネー</span></div>
+          </div>
+          <div class="balance-card-right">
+            <span class="balance-label">${t("afterBalanceLabel")}</span><span class="balance-after">${info.after}<span class="modal-unit">できじマネー</span></span>
+          </div>
+        </div>
+        <div class="modal-buttons">
+          <button class="cancel" onclick="closeModal()">${t("btnBack")}</button>
+          <button class="ok" onclick="doCommit('${id}')">${t("btnPayCommit")}</button>
+        </div>
+      `);
+    })
+    .catch(() => {
+      hideLoading();
+      setButtonsDisabled(false);
+      renderSimpleModal("❌", t("networkErrorRetry"));
+    });
+}
+
+function renderSimpleModal(icon, text) {
+  openModal(`
+    <span class="icon-large" style="font-size: 60px; margin-bottom: 10px;">${icon}</span>
+    <div style="font-size: 45px; font-weight: bold; margin-bottom: 25px; line-height: 1.4;">${text}</div>
+    <div class="modal-buttons" style="padding-top: 15px;"><button class="ok" style="height: 60px; font-size: 24px;" onclick="closeModal()">OK</button></div>
+  `);
+}
+
+/* --- 2. 決済確定処理 --- */
+function doCommit(id) {
+  if (isProcessing) return;
+
+  setButtonsDisabled(true);
+  closeModal();
+  showProcessing();
+
+  fetch(GAS_API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "deduct", userId: id, storeId: STORE_ID })
+  })
+    .then(res => res.json())
+    .then(data => {
+      hideLoading();
+      setButtonsDisabled(false);
+
+      if (data && data.result === "OK") {
+        openModal(`
+          <span class="icon-large">✅</span>
+          <div style="font-size:52px; font-weight:bold; color:#2e7d32; margin-bottom:25px;">${t("payComplete")}</div>
+          <div class="modal-buttons"><button class="ok" onclick="closeModal()">${t("btnClose")}</button></div>
+        `);
+        startConfetti();
+        clearAllInputs();
+      } else {
+        renderSimpleModal("❌", (data && data.result) ? data.result : "エラー");
+      }
+    })
+    .catch(() => {
+      hideLoading();
+      setButtonsDisabled(false);
+      renderSimpleModal("❌", t("networkErrorPressAgain"));
+    });
+}
+
+/* --- 3. 残高照会 --- */
+function checkOnlyBalance() {
+  if (isProcessing) return;
+
+  const idInput = document.getElementById("userId");
+  formatUserId(idInput);
+  const id = idInput.value.trim();
+
+  if (!id) {
+    idInput.classList.add("input-error");
+    setTimeout(() => idInput.classList.remove("input-error"), 400);
+    return;
+  }
+
+  setButtonsDisabled(true);
+  showChecking();
+
+  fetch(`${GAS_API_URL}?action=getBalance&id=${encodeURIComponent(id)}&store=${encodeURIComponent(STORE_ID)}`)
+    .then(res => res.json())
+    .then(info => {
+      hideLoading();
+      setButtonsDisabled(false);
+
+      if (!info || !info.found) {
+        clearAllInputs();
+        renderSimpleModal("❓", t("notFoundId"));
+        return;
+      }
+
+      openModal(`
+        <div class="modal-split-content">
+          <div class="msg-side-left"><div class="msg-label">ID</div><div class="msg-value">${id}</div></div>
+          <div class="balance-card-right" style="background:#f0f4f8;"><span class="balance-label" style="color:#455a64;">${t("currentBalanceLabel")}</span><span class="balance-after" style="color:#263238;">${info.before}<span class="modal-unit">できじマネー</span></span></div>
+        </div>
+        <div class="modal-buttons"><button class="ok" style="background:#546e7a!important; box-shadow:0 6px #37474f!important;" onclick="closeModal()">${t("btnClose")}</button></div>
+      `);
+    })
+    .catch(() => {
+      hideLoading();
+      setButtonsDisabled(false);
+      renderSimpleModal("❌", t("networkErrorRetry"));
+    });
+}
+
+function startConfetti() {
+  const container = document.getElementById("confettiContainer");
+  container.innerHTML = "";
+  container.style.display = "flex";
+
+  const colors = ["#2e7d32", "#00838f", "#fbc02d", "#f57c00", "#d81b60", "#8e24aa"];
+
+  for (let i = 0; i < 80; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    c.style.left = "50%";
+    c.style.bottom = "30%";
+
+    const tx = (Math.random() - 0.5) * 800;
+    c.style.setProperty('--tx', `${tx}px`);
+    c.style.animation = `crackerBurst ${Math.random() * 1.5 + 1.0}s ease-out forwards`;
+    container.appendChild(c);
+  }
+
+  setTimeout(() => {
+    container.style.display = "none";
+    container.innerHTML = "";
+  }, 3000);
+}
+
+document.addEventListener('touchstart', (e) => {
+  const btn = e.target.closest('button, .btn-camera');
+  if (btn && !btn.disabled) btn.classList.add('pressed');
+}, {passive: true});
+document.addEventListener('touchend', (e) => {
+  const btn = e.target.closest('button, .btn-camera');
+  if (btn) btn.classList.remove('pressed');
+}, {passive: true});
+</script>
+</body>
+</html>
