@@ -476,7 +476,7 @@
 </div>
 
 <script>
-// ★ステップ1でコピーしたGASのウェブアプリURLをここに貼り付けてください
+// GASのウェブアプリURL
 const GAS_API_URL = "https://script.google.com/macros/s/AKfycbydMbKD3IdE1SoNXsSxw3r1IGnN1ZzRgN4sscJY2cAb_kajy_Lh6a8v4i5QgQ1mz_m8/exec";
 
 // URL末尾の ?store=店舗ID を取得
@@ -487,6 +487,26 @@ let isProcessing = false;
 let isKanjiMode = false;
 let html5QrCode = null;
 let isScanning = false;
+
+// 決済完了時の効果音（index.htmlと同じフォルダに success.mp3 を配置）
+const successSound = new Audio("./success.mp3");
+successSound.preload = "auto";
+
+// iOS/iPadOS対策：ボタン操作時に一度だけ再生許可を取る
+function unlockAudio() {
+  successSound.muted = true;
+  successSound.play().then(() => {
+    successSound.pause();
+    successSound.currentTime = 0;
+    successSound.muted = false;
+  }).catch(() => {});
+}
+
+// 決済完了音を鳴らす
+function playSuccessSound() {
+  successSound.currentTime = 0;
+  successSound.play().catch(err => console.warn("音声再生スキップ:", err));
+}
 
 let storeNameYomi = "";
 let storeNameKanji = "";
@@ -782,6 +802,7 @@ function doCommit(id) {
   if (isProcessing) return;
 
   setButtonsDisabled(true);
+  unlockAudio(); // 通信完了後に確実に鳴らすためここで許可を取得
   closeModal();
   showProcessing();
 
@@ -802,6 +823,7 @@ function doCommit(id) {
           <div class="modal-buttons"><button class="ok" onclick="closeModal()">${t("btnClose")}</button></div>
         `);
         startConfetti();
+        playSuccessSound();
         clearAllInputs();
       } else {
         renderSimpleModal("❌", (data && data.result) ? data.result : "エラー");
