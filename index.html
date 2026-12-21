@@ -491,21 +491,28 @@ let isScanning = false;
 // 決済完了時の効果音（index.htmlと同じフォルダに success.mp3 を配置）
 const successSound = new Audio("./success.mp3");
 successSound.preload = "auto";
+let audioUnlocked = false;
 
-// iOS/iPadOS対策：ボタン操作時に一度だけ再生許可を取る
+// 音声の事前読み込みのみ行い、読み込み時の誤再生（2回鳴り）を防止
 function unlockAudio() {
-  successSound.muted = true;
-  successSound.play().then(() => {
-    successSound.pause();
-    successSound.currentTime = 0;
-    successSound.muted = false;
-  }).catch(() => {});
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  successSound.load();
 }
 
 // 決済完了音を鳴らす
 function playSuccessSound() {
-  successSound.currentTime = 0;
-  successSound.play().catch(err => console.warn("音声再生スキップ:", err));
+  try {
+    successSound.muted = false;
+    successSound.volume = 1.0;
+    successSound.currentTime = 0;
+    const p = successSound.play();
+    if (p !== undefined) {
+      p.catch(err => console.warn("音声再生スキップ:", err));
+    }
+  } catch (e) {
+    console.warn("音声再生エラー:", e);
+  }
 }
 
 let storeNameYomi = "";
@@ -802,7 +809,7 @@ function doCommit(id) {
   if (isProcessing) return;
 
   setButtonsDisabled(true);
-  unlockAudio(); // 通信完了後に確実に鳴らすためここで許可を取得
+  unlockAudio();
   closeModal();
   showProcessing();
 
